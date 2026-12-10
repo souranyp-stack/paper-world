@@ -40,7 +40,7 @@ It runs in real time in the browser with [Three.js](https://threejs.org). **Ever
 
 **Walk mode:** use `W` `A` `S` `D` or the arrow keys to walk and turn, and drag to look. On a phone, press and hold to walk. Walk up to a door to go in, and press `Esc` to leave.
 
-**URL options:** `?mute` (no sound at all), `?t=12` (jump to any second of the build), `?fmt=9x16` or `?fmt=16x9` (force the portrait or landscape composition), `?hq` (sharper on high-DPI screens).
+**URL options:** `?mute` (no sound at all), `?t=12` (jump to any second of the build), `?t=12&pause` (hold the build still at that second), `?fmt=9x16` or `?fmt=16x9` (force the portrait or landscape composition), `?hq` (sharper on high-DPI screens).
 
 ## Run it locally
 
@@ -68,10 +68,10 @@ The page is plain ES modules (`src/`, about 6,000 lines) on Three.js 0.170 and G
 
 This was built by directing [Claude](https://claude.ai) in rounds: describe, run, screenshot, compare, fix, repeat. The [`prompt/`](prompt/) folder has the prompts:
 
-- [`prompt/one-shot-prompt.md`](prompt/one-shot-prompt.md) is the full specification of the final build: every layout position, timing, colour, spring, camera key and shader setting, taken from the finished code. Paste it into a fresh session of a coding agent (Claude Code works well) to rebuild it from scratch. Compare your screenshots with the live demo at the same `?t=` as you go.
+- [`prompt/one-shot-prompt.md`](prompt/one-shot-prompt.md) is the full specification of the final build: every layout position, timing, colour, spring, camera key and shader setting, taken from the finished code. Paste it into a fresh session of a coding agent (Claude Code works well) to rebuild it from scratch. Compare your screenshots with the live demo at the same moment as you go, for example [`?t=8&pause&mute`](https://souranyp-stack.github.io/paper-world/?t=8&pause&mute).
 - [`prompt/edit-existing-files.md`](prompt/edit-existing-files.md) is a short prompt for changing this project without rewriting it.
 
-An honest note: no AI model writes the same code twice, so a rebuild from the prompt won't be pixel-identical to this one. If you want *exactly* this result, clone the repo; that's the real thing, and the edit prompt is the way to change it.
+An honest note: no AI model writes the same code twice, so a rebuild from the prompt won't be pixel-identical to this one. I tested it: a fresh Claude Code session rebuilt the village from the prompt alone, without seeing this code. The camera, layout, build timing and overall look came out very close. The hero tree's shape and the market stalls didn't, and that session skipped the house interiors. The prompt now spells those parts out exactly (section 9). If you want *exactly* this result, clone the repo; that's the real thing, and the edit prompt is the way to change it.
 
 ## Tech
 

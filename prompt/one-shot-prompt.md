@@ -6,9 +6,11 @@ A blank sheet of paper slides onto an oak table. It prints its own cut-and-fold 
 
 Everything is made in code. There are no image, model or audio files: every texture is painted on a canvas at load and every sound is synthesised with Web Audio. The only external loads are three.js 0.170 and GSAP 3.12.5 from jsDelivr, and two Google Fonts.
 
-The reference build is live at https://souranyp-stack.github.io/paper-world/. Open it with `?t=N&mute` to see any moment of the build (for example `?t=8&mute`), and compare your screenshots with it at the same `t`. Every number below comes from that build. Use them as given.
+The reference build is live at https://souranyp-stack.github.io/paper-world/. Open it with `?t=N&pause&mute` to hold any moment of the build still (for example `?t=8&pause&mute`), and compare your screenshots with it at the same moment. Give your build the same `?t`, `?pause` and `?mute` options so the stills line up exactly. Every number below comes from that build. Use them as given. Section 9 spells out, exactly, the pieces where a test rebuild drifted (the hero tree, stalls, signposts, chimneys and the template at 4.5 s).
 
-**Work in rounds.** After every round, run the page in a browser (muted), take screenshots at fixed times with `?t=`, compare them with the reference, fix what is off, and commit to git with an imperative subject and a body that says what changed and why. Do not stop at "it renders". A good order of rounds:
+This is a big build (the reference is about 6,000 lines). Work through every round; do not skip the interiors or the sound.
+
+**Work in rounds.** After every round, run the page in a browser (muted), take screenshots at fixed times with `?t=N&pause`, compare them with the reference, fix what is off, and commit to git with an imperative subject and a body that says what changed and why. Do not stop at "it renders". A good order of rounds:
 
 1. Shell, table, sheet, post-processing grade and the build camera (check `?t=0`, `?t=3`).
 2. Paper material, cards, the printed template and one house folding (`?t=4.5`, `?t=7`).
@@ -45,7 +47,8 @@ The reference build is live at https://souranyp-stack.github.io/paper-world/. Op
 | Option | Effect |
 |---|---|
 | `?mute` | Never create the sound engine. Disable the Sound button and set its title to "Sound is switched off for this page". |
-| `?t=N` | Clamp N to 0–28 and seek the build there. At 28 or more go straight to exploring. |
+| `?t=N` | Clamp N to 0–28 and seek the build there, then keep playing from N. At 28 or more go straight to exploring. |
+| `?pause` | With `?t`, hold the build still at N (the timeline stays paused). Used to compare stills. |
 | `?fmt=9x16` / `?fmt=16x9` | Force a composition. Without it use 9:16 when `innerHeight > innerWidth`. Decide once at load; do not switch on resize. |
 | `?hq` | Cap the pixel ratio at 2 instead of 1.5. |
 
@@ -59,7 +62,7 @@ On phones and tablets (`pointer: coarse` and the short screen side under 900) us
 5. Score events, then sound (unless `?mute`).
 6. Post-processing, then the camera director.
 7. Clocks and timeline, then resize.
-8. `tl.seek(t0)`, set T = A = L = t0 and run `frame(t0)` once, so the camera is placed before the orbit controls exist.
+8. `tl.seek(t0)`, then set T = A = L = t0, then run `frame(t0)` once, so the camera is placed before the orbit controls exist. **Order matters:** a GSAP `to` tween records its start value the first time it renders, so clock.T must still be 0 when the timeline is first seeked. Set T = A = L = t0 only after the seek.
 9. Create the explorer; the timeline's onComplete switches to exploring.
 10. Play the timeline, start the requestAnimationFrame loop, add `#gl.ready` (opacity fade over 1.4 s) and fade `#loading` out (0.9 s).
 
@@ -73,7 +76,7 @@ Every frame: dt = min(0.05, elapsed); `explorer.tick(dt)`; `frame(T, A, L)` sets
 - **Every piece of build state is a closed-form function of T.** Never accumulate build state from frame to frame, or seeking and rewinding break.
 
 ### Master timeline
-One paused GSAP timeline with two tweens: `to(clock, {T: 28, duration: 28, ease: 'none'}, 0)` and `to(mood, {day: 0, dusk: 1, duration: 3.2, ease: 'sine.inOut'}, 18.0)`.
+`gsap.timeline({paused: true})` with two tweens: `to(clock, {T: 28, duration: 28, ease: 'none'}, 0)` and `to(mood, {day: 0, dusk: 1, duration: 3.2, ease: 'sine.inOut'}, 18.0)`. The objects start as clock = {T: 0, A: 0, L: 0} and mood = {day: 1, dusk: 0, night: 0}.
 
 | T (s) | Event |
 |---|---|
@@ -95,7 +98,9 @@ One paused GSAP timeline with two tweens: `to(clock, {T: 28, duration: 28, ease:
 
 ### Replay and Blank sheet (a real rewind)
 - In Walk mode, leave the walk first.
-- Rewind with `tl.tweenTo(2.9, {duration: clamp((T − 2.9)/3.4, 2.5, 7.5), ease: 'sine.inOut'})` (7.4 s from 28), so everything folds back down, un-prints and lies flat again. Blend the mood to dusk over 1 s, clear the characters' click actions and give each looping mover an offset that shrinks to nothing, the short way round its loop, before it folds.
+- Rewind with `tl.tweenTo(2.9, {duration: clamp((T − 2.9)/3.4, 2.5, 7.5), ease: 'sine.inOut'})` (7.4 s from 28), so everything folds back down, un-prints and lies flat again. Blend the mood to dusk over 1 s with a mood tween made with `overwrite: false` (the timeline's own day→dusk tween drives the same values; played backwards it takes the light back to day between 21.2 and 18). Clear the characters' click actions and give each looping mover an offset that shrinks to nothing, the short way round its loop, before it folds.
+- The camera does not retrace the build keys during a rewind. It blends straight from where it is to `director.sample(2.9)` with e = smoother(0, 0.9, t/dur): every channel lerps by e, and the azimuth takes the short way round (wrap the difference to ±180°).
+- Snow: a flake's age is u = A − snow.start, with start 18.4, so A equals T through an uninterrupted build. During a rewind A keeps running forward; only the snow's visibility, smooth(18.3, 19.0, T), fades it out.
 - Toast "Folding everything back into the sheet" (Blank sheet) or "Folding it back up to build it again" (Replay). Disable the buttons and the orbit controls while it runs.
 - When the rewind ends, Replay builds again at once. Blank sheet sets state 'blank', renames Replay to "Build" and enables it, and shows the hint "A blank sheet again · press Build or click the paper to fold the village back up" (touch: "…tap Build to fold the village back up"). In 'blank', a click on the canvas also builds.
 - A build sets `snow.start = A + (18.4 − T)`, sets the camera to intro, disables the buttons, renames the button back to "Replay", restarts the sound score at T if sound is on, and plays the timeline from 2.9, not from 0.
@@ -159,7 +164,7 @@ Colour wash:
 - Sheet: wt = 5.9 + 4.6·pow(clamp(|xz − (0, −0.4)|/17, 0, 1.4), 0.85); wash = smoothstep(0, 0.55, uT − wt + 0.5·(fib − 0.5)). It spreads out from the tree between 5.9 s and about 10.5 s.
 
 Surface, on all faces:
-- fibre coords pFu = world xz / 1.6; tooth pFu2 = rot(0.8, 0.6)·pFu·3.1 + (0.37, 0.71); mottle = G at pFu·0.23 + (0.31, 0.57).
+- fibre coords pFu = uv1·(30, 21.2)/1.6: the card's baked flat-pose sheet position, never its live world xz, so the fibres stay glued to the card while it folds. Cards that already stand in the flat pose (interiors) use uv1 = (ox + x/30, oz + y/21.2) from their own outline, with ox = frac(id·0.6180339) and oz = frac(id·0.3819660); tooth pFu2 = rot(0.8, 0.6)·pFu·3.1 + (0.37, 0.71); mottle = G at pFu·0.23 + (0.31, 0.57).
 - inkA = clamp(1 − 1.15·luma); peak = smoothstep(0.5, 0.78, fib)·0.65 + smoothstep(0.55, 0.8, tooth)·0.35. On faces 0 and 1: c = mix(c, mix(c, uPaper, 0.4), inkA·peak·0.32), so bare fibres show through dark ink.
 - c ×= 1 + (mot − 0.5)(0.07 + 0.1·inkA) + (fib − 0.5)·0.06 + (tooth − 0.5)·0.04.
 
@@ -176,7 +181,7 @@ cardGeo(outline, {t 0.04, step 0.14, jitter 0.006, seed, keep, holes}):
 - Triangulate with ShapeUtils.triangulateShape. Front cap at z 0 with uv; back cap at z −t with uvB and reversed winding. One side quad per segment (aFace 2), normals averaged with the neighbour when their dot > 0.8 (smooth curves), crisp corners otherwise.
 - Until the bake: uv1 = 0, aWash = −50, aGlow = 1e4.
 
-Atlas: a square canvas, bg #efe6d6; 2048 at 170 px/unit by default (2048/150 houses, 4096/300 workshop, 4096/120 nature, 2048/150 tree, 4096/230 puppets). Shelf-pack regions with a 2 px border, 3 px gaps and a 0.06-unit margin. Map card units y-up with setTransform(s, 0, 0, −s, …) and clip to the region. sRGB, flipY false, anisotropy 8. Optional half-size glow canvas: black, white under windows. A `key` shares one print between cards; the back face can be 'same' (mirrored), a solid colour or its own paint.
+Atlas: a square canvas, bg #efe6d6; 2048 at 170 px/unit by default. The atlases (size/px per unit): cabin, toyshop, cocoa, bakery 2048/150 with glow; workshop 4096/300 with glow; nature 4096/120 with glow; tree 2048/150 with glow; folk (puppets) 4096/230, no glow; workshop-in and workshop-props 4096/300 with glow; rooms 4096/150 with glow; fire 1024/300, no glow, background #ff9b3d. Shelf-pack regions with a 2 px border, 3 px gaps and a 0.06-unit margin. Map card units y-up with setTransform(s, 0, 0, −s, …) and clip to the region. sRGB, flipY false, anisotropy 8. Optional half-size glow canvas: black, white under windows. A `key` shares one print between cards; the back face can be 'same' (mirrored), a solid colour or its own paint.
 
 Painter (draws in card units): art mode fills colour (default stroke 1.25 px); ink mode strokes every shape in white at 3.4 px × inkW and skips shapes marked ink:false. grain() overlays a 256² noise (128 ± 80) in overlay mode at α 0.12. text() lays out at 64× and scales down; default font 600 Instrument Serif.
 
@@ -201,7 +206,16 @@ Print helpers: shade(hex, k) (k ≥ 0 lerps to white, k < 0 multiplies by 1 + k)
 ### Sheet and table
 - Sheet mesh: a 120×85 grid on top (aFace 1, y 0) and underneath (aFace 0, y −0.06) plus 4 rim strips (aFace 2); uv = uv1 = sheet UV; paperMat with the ground colour print; casts and receives shadows.
 - Slide-in, T 0–3.2: start offset x +7.5, z +9.5, yaw −0.2 rad, 0.9 of air. s = clamp(springResp(T − 0.15, 0.42 Hz, ζ 0.9), 0, 1.02); position and yaw lerp to 0 by s; air = 0.9(1 − s)^1.4. Settle tap: settle = springResp(T − 1.75, 1.6, 0.35), tap = 0.12(1 − settle)·sin(9(T − 1.75))·e^(−2.2(T − 1.75)). curl = 0.55(1 − s)^1.1 + max(0, tap). Per vertex: cx = |x|/15, cz = |z|/10.6, corner = (cx·cz)^3.2, lead = 1 + 0.6·clamp(0.5 + 0.5(x/15 + z/10.6)), y += air + curl·(1.6·corner·lead + 0.04(cx² + cz²)). Rims follow; recompute normals each frame; at T ≥ 3.2 snap once to the flat geometry.
-- Table: one 260² plane at y = −0.062, roughness 0.5, procedural oiled oak on world xz, no texture. Boards 7.4 wide, 64 long; each row offset by hash·97. Figure: 5-octave fbm (×2.03). Cathedral rings: dy = lp.y − 7.4(0.25 + 0.5·id2) + 1.4(fig − 0.5); depth = 3 + 9id + (lp.x − 32)(0.05 + 0.08·id2) + 1.2·fbm; rc = √(dy² + depth²)·(5 + 3id); latewood band at fract 0.7–0.93–1.0. Fade detail finer than a pixel with fwidth. Colour: mix early (0.45, 0.305, 0.2) and late (0.29, 0.185, 0.11) by clamp(0.42·late + 0.7(band − 0.5) + 0.25(fig − 0.5) + 0.12), ×(0.86 + 0.24·id), pores ×0.82, seams ×0.4, then pow 2.2. Bump from −0.02·seam − 0.0004·pore + 0.0012·late.
+- Table: one 260² plane at y = −0.062, procedural oiled oak on world xz w, no texture. Exact steps:
+  - h(p) = fract(sin(dot(p, (127.1, 311.7)))·43758.5453); vn = smooth value noise from h; fbm = 5 octaves of vn, p → p·2.03 + (17.1, 9.3), amplitude halving.
+  - Boards 7.4 wide and 64 long: row = floor(w.y/7.4); sx = w.x + h(row, 3.1)·97; seg = floor(sx/64); id = h(row, seg + 0.5); id2 = h(seg, row + 7.7); lp = (sx − 64·seg, w.y − 7.4·row).
+  - Figure: fig = fbm(0.03·lp.x + 7id, 0.16·lp.y + 3id).
+  - Cathedral rings: dy = lp.y − 7.4(0.25 + 0.5·id2) + 1.4(fig − 0.5); depth = 3 + 9id + (lp.x − 32)(0.05 + 0.08·id2) + 1.2·fbm(0.012·lp.x, 9id); rf = 5 + 3id; rc = √(dy² + depth²)·rf; ring = fract(rc + 0.15·vn(0.4·lp.x, 3·lp.y)); fw = fwidth(rc).
+  - late = smoothstep(0.7, 0.93, ring)·(1 − smoothstep(0.93, 1, ring))·(1 − smoothstep(0.12, 0.35, fw·rf)).
+  - pore = smoothstep(0.7, 0.97, vn(2.2·lp.x + 13id, 70·lp.y + 31id))·(1 − smoothstep(0.0015, 0.006, fw)); streak = vn(0.25·lp.x + 5id, 14·lp.y)·(1 − smoothstep(0.01, 0.04, fw)); seam = 1 − smoothstep(0.012, 0.06 + fw, distance to the nearest board edge).
+  - band = fbm(0.05·lp.x, 0.18·rc + 4id). **Subtle:** this separate slow band, not the rings, carries most of the light/dark variation; driving the colour from the rings alone gives zebra stripes.
+  - Colour: mix early (0.45, 0.305, 0.2) and late (0.29, 0.185, 0.11) by clamp(0.42·late + 0.7(band − 0.5) + 0.25(fig − 0.5) + 0.12); ×(0.86 + 0.24·id + 0.08(streak − 0.5)); mix toward col·(1.04, 0.97, 0.9) by id2; ×(1 − 0.18·pore); ×(1 − 0.6·seam); then pow 2.2 to linear.
+  - Roughness 0.5·(0.9 + 0.25·pore + 0.5·seam). Bump from −0.02·seam − 0.0004·pore + 0.0012·late.
 
 ### Printing the template (Blueprint)
 - Four canvases, each 3072 × round(3072·21.2/30) (102.4 px per unit): ink (black, 'lighter'; R outlines, G details, B fold guides), cut (black, 'lighter'; becomes A), and two reveal-time maps (white, 'darken'). Reveal byte = round(clamp((t − 2.9)/4)·254); 255 means never.
@@ -220,7 +234,7 @@ Print helpers: shade(hex, k) (k ≥ 0 lerps to white, k < 0 multiplies by 1 + k)
 - Driver: v = springResp(T − t0); overshoot above 1 becomes 1 + (v − 1)·latch, so the card latches at its crease. Weights as in section 4 (wall, roof, panel, flap, tiny, limb, slow; default 1.6 Hz, ζ 0.6, latch 1). Aim for 8–15 % overshoot on small pieces, less on heavy ones, settled in about 1 s, with 0.05–0.1 s stagger inside a piece.
 - A Build object holds the drivers and updater closures; forward(T) evaluates every driver, then applies the updaters. hinge(obj, axis, from, to, d) sets rotation = from + (to − from)·v.
 - Pivot rules: parts only rotate about creases; each crease is a Group on the hinge line with the card's hinge edge at local y = 0; stacked layers are offset by t + 0.002–0.004; "flat" is π/2 − 0.012 so stacks never z-fight; a piece lying on flaps folded under it is lifted by under·clamp(1 − 1.8v); a wall resting on its folded roof lies at flat = π/2 − asin(min(0.5, (stack + 0.004)/h)).
-- House: wall hinged at the footprint's outer bottom edge, rotation.x = flat·(1 − v). Gable at (0, h, −T) on the end wall, rotation.x = −π(1 − v) + 0.004 (folded onto the wall's inside, then flips up). Roof at (0, h + 0.004, 0) on the eave wall: hang = π + (π/2 − flat)(1 − vWall) − 0.03·vWall, rotation = hang + (−(π/2 − pitch) − hang)·vRoof; it rides up with the wall, then lands on the ridge from above.
+- House: wall hinged at the footprint's outer bottom edge, rotation.x = flat·(1 − v). Gable hinge at (0, h, −T) on the end wall, with the gable mesh at z +T inside the hinge group, so when up it fills the wall's thickness; rotation.x = −π(1 − v) + 0.004. Folded, it lies on the wall's inner face, printed face up, 0.004 rad open; then it flips up. Roof at (0, h + 0.004, 0) on the eave wall: hang = π + δ(1 − vWall) − 0.03·vWall with δ = asin(min(0.5, (stack + 0.004)/h)) = π/2 − flat, rotation = hang + (−(π/2 − pitch) − hang)·vRoof. In the flat pose (every driver 0) this puts the roof level, printed face up, about stack + 0.004 above the sheet, reaching back from the wall's top edge over the wall's inside: it is not under the wall. It rides up with the wall, then lands on the ridge from above.
 - House stagger from its t0 (houses start at 6.0, 6.45, 6.9, 7.35, 7.8): walls +0 (eave) / +0.22 (end) + k·0.07; gables +0.95 + k·0.06; roofs +1.3 and +1.44 (latch 0.06); awning +2.0; shutters +2.15; sign +2.4.
 
 ## 3. Village layout, buildings, interiors and ground
@@ -282,7 +296,7 @@ The net:
 
 **Subtle:** wall-local coordinates are mirrored on some walls. On the back wall house x = −u; on the left wall house z = +u; on the right wall house z = −u. Openings, chimneys and wall-mounted furniture below are in wall coordinates u unless marked "house".
 
-Flat pose: walls lie outward on the sheet, lifted by asin((stack + 0.004)/h) so nothing folded under them intersects; stack = T + 0.075 for eave walls (+0.09 if the wall carries the chimney) plus the deepest relief on that wall (frames 0.03, shutters 0.08, awning 0.07, sign 0.05, glued relief 0.04). Roof panels lie folded under their eave wall; gables lie folded back flat (−π) onto the inside of their end wall.
+Flat pose: walls lie outward on the sheet, lifted by asin((stack + 0.004)/h) so nothing folded under them intersects; stack = T + 0.075 for eave walls (+0.09 if the wall carries the chimney) plus the deepest relief on that wall (frames 0.03, shutters 0.08, awning 0.07, sign 0.05, glued relief 0.04). Roof panels are not under their eave wall: each lies level, printed face up, about stack + 0.004 above the sheet, reaching back from the raised top edge of its wall over the wall's inside (the hang formula in section 2 gives exactly this). Gables lie folded back flat (−π + 0.004) onto the inner face of their end wall, printed face up; the gable hinge is at (0, h, −T) with the gable mesh at z +T inside it, so a standing gable fills the wall's thickness.
 
 Fold order (after the house's t0, each part a spring driver):
 - Walls stand front, back, left, right (k = 0..3) at +k·0.07; end walls another +0.22 later.
@@ -343,13 +357,13 @@ The other four rooms:
 - Register every furniture footprint as a collision box.
 
 ### Ground
-- One ground canvas 4096 × 2894 mapped onto the sheet (flipY false, sRGB, anisotropy 8).
+- One ground canvas 4096 × 2895 (round(4096·21.2/30)) mapped onto the sheet (flipY false, sRGB, anisotropy 8).
 - Snow base #f7f3ec with 260 soft radial blobs, radius 40–280 px (60 % blue rgba(175,190,215,0.16), the rest warm rgba(255,250,240,0.35)), and 160 curved drift strokes in rgba(160,178,205,0.28).
 - Plaza and paths: a mask of the plaza disc plus every path stroked at its width. Cobbles inside it: base #ece8f0, staggered rows on a 0.36 grid (row pitch 0.86·step), rounded stones 0.86 × 0.72 of the step with ±9 % jitter, toned #b6b0c2, #9d96ad or #cbc6d4, each with a soft highlight. Under the cobbles a soft shadow (the mask blurred 10 px at 16 %). Snow strokes (0.12–0.24 wide) along both path edges.
 - River bed: a #d6dde6 bank stroke 2.25 wide, a #7393b2 water stroke 1.75 wide, three dashed flow lines (offsets −0.35, 0, 0.35).
 - Rink: a #c9d9e4 ellipse with a white sheen and 40 white skate-scratch arcs.
 - Finish: ±5 noise grain over everything, then 2600 white sparkles.
-- Template lines during the build: plaza ring r 4.3 (3.0–3.9) plus a dashed inner ring r 4.05 (3.1–4.0); path edges (path i from 3.2 + 0.08i to 3.9 + 0.08i); river banks (3.35–4.4) and flow arrows (about 3.9); rink oval (3.5–4.2); 70 snowflake marks kept out of the plaza (3.6–5.2); sheet border inset 0.55 (2.95–3.8); corner registration crosses and circles (2.95–3.1); title block at x 8.1–14.15, z 8.25–9.75 swept left to right (3.5–4.4) with "The Christmas Paper World" in outline Instrument Serif 0.62 tall and "VILLAGE TEMPLATE · SHEET 1 OF 1 · CUT, FOLD AND WATCH" in Inter 600 0.2 tall; compass rose at (−13, 8.7): circle r 0.7 plus N–S and E–W diamonds.
+- Template lines during the build: plaza ring r 4.3 (3.0–3.9) plus a dashed inner ring r 4.05 (3.1–4.0); path edges (path i from 3.2 + 0.08i to 3.9 + 0.08i); river banks (3.35–4.4); flow marks, which are plain G dashes, not arrows: sample the river with catmull(RIVER, 12) and for i = 1, 8, 15, … 64 stroke rv[i] → rv[i + 2] from 3.9 + 0.01i over 0.2 s (w 2.2); rink oval (3.5–4.2); 70 snowflake attempts at random spots within the sheet less 1 unit at each side, skipped when within 4.8 of the tree (plaza r 4.3 + 0.5), each 3 G strokes of half-length 0.12–0.22 at angles k·π/3 + 0–0.2, all three from t0 = 3.6 + 1.6r over 0.15 s; sheet border inset 0.55 (2.95–3.8); corner registration crosses and circles (2.95–3.1); title block: frame x 8.1–14.15, z 8.25–9.75 in R (3.05–3.5) and a divider at z 9.2 in G (3.4–3.6). The lettering is stroked (not filled) into G straight onto the ink canvas in pixels (102.4 px per unit), left-aligned, textBaseline middle, with no fitting: `63px "Instrument Serif"`, lineWidth 2.6, "The Christmas Paper World" at (8.4, 8.75); `600 20px Inter`, lineWidth 1.8, "VILLAGE TEMPLATE  ·  SHEET 1 OF 1  ·  CUT, FOLD AND WATCH" (two spaces each side of the middots) at (8.42, 9.45). One G sweep reveals the whole block from 3.5 to 4.4 along +x; compass rose at (−13, 8.7): circle r 0.7 plus N–S and E–W diamonds.
 - The ground's colour floods out from the tree: wash time 5.9 + 4.6·(d/17)^0.85, faded in over 0.55 s and jittered ±0.25 s by the paper fibre (centre at 5.9 s, far corners about 10.5 s).
 
 ## 4. Landscape, characters, snow, renderer and post
@@ -395,7 +409,7 @@ Palette names below come from the shared print palette: red #b9473d, redD #93363
 - **Spruces:** 5 small pines (h = 1.25 + 0.15·(i%3), slim 0.42, t0 = 12.0 + 0.1i) at (−4.4, 0.9), (5.4, 1.0), (−6.9, 4.6), (−3.4, −4.4), (3.4, −4.4).
 
 ### Hero tree (accordion)
-Place it at (0, −0.4) with t0 = 10.9, inkT 3.4, cutT 5.15.
+Place it at (0, −0.4) with t0 = 10.9, inkT 3.4, cutT 5.15. The exact construction, with the finished silhouette to check against, is in section 9.
 
 - **Tiers:** 7 tiers with R = [1.85, 1.58, 1.32, 1.08, 0.86, 0.66, 0.46] and y = 4.3 − 1.3R. Each tier is 18 wedge panels (α = π/9).
   - Wedge outline: 7-step arc, scalloped by 1 − 0.06·sin(sπ). Odd panels use R·0.985.
@@ -409,7 +423,7 @@ Place it at (0, −0.4) with t0 = 10.9, inkT 3.4, cutT 5.15.
   - y = max(own, above − 0.036 − spacerMax, flat).
   - Cone open driver: t0 + 0.15 + 0.11(6−k), 1.0 Hz, ζ 0.66, latch 0.4.
 - **Spacers:** between tiers, two crossed Z-folded ribbons, each folding at 55°. Ribbon width 0.22 woodD for the trunk, 0.14 #6f5a44 above it; thickness 0.01.
-- **Star:** two slotted gold cards (5 points, outer 0.44, inner 0.2, centre y 0.42, t 0.035, radial gradient goldL→goldD, glow #ffd890, glowT 23.0). It lies on the top tier, stands at t0 + 1.2 (flap), and the second card opens 90° at t0 + 3.0.
+- **Star:** two gold cards (5 points, outer 0.44, inner 0.2, centre y 0.42, t 0.035, radial gradient goldL→goldD, glow #ffd890, glowT 23.0). There is no slot and no stem. The star group sits at the top tier's live y + 0.018 with rotation.x = LIE·(1 − v), v on a flap driver at t0 + 1.2, so it lies on the top tier and then stands. The second card's hinge turns (π/2)·clamp(v2, 0, 1.08) about y (v2 from t0 + 3.0) with z offset −0.036·(1 − smooth(0, 0.4, v2)), so the two cards end up crossed at 90°, simply passing through each other.
 - **Baubles:** 24 in total (tiers 0–5, 5,5,4,4,3,3 per tier). Each is two crossed discs (r 0.11, t 0.016) in red, gold, blue, redL or goldL, folded under the rim. They swing down at t0 + 2.3 + 0.12k + 0.05i. After 19.5 s they turn on their threads: 0.75·sin(A(0.55 + 0.12(i%3)) + 1.9i).
 - **Bows:** 9 bows on the three lower rings, flipping up at t0 + 2.05 onwards.
 - **Tree lights:** clicking the tree cycles four modes, crossfading over 0.9 s:
@@ -447,7 +461,7 @@ Place it at (0, −0.4) with t0 = 10.9, inkT 3.4, cutT 5.15.
 - **Other pieces:**
   - Bench at (5.9, 9.4), t0 12.4: back, then ends, then the seat drops level.
   - Two signposts: arrows fold out behind the post. Labels are Inter 600: "Ice rink / Workshop / North Pole" at (0, 6.7) and "Bridge / Bakery" at (−5.6, 6.2).
-  - Two market stalls at (−5.2, 2.9), t0 8.35 and (−2.8, 6.7), t0 8.75. The canopy swings from folded over the back to 90° + 0.42 tilt; the valance drops and the posts stand.
+  - Two market stalls at (−5.2, 2.9), t0 8.35 and (−2.8, 6.7), t0 8.75. The canopy swings from folded over the back to 90° + 0.42 tilt; the valance drops and the posts stand. They are hinged 3D stalls, not flat panels: see section 9 for the signposts and stalls, exactly.
 
 ### Characters
 Use one atlas, "folk" (4096 px at 230 px/unit). Card thickness is 0.014 and layer gap 0.018. Print both faces.
@@ -469,8 +483,8 @@ Use one atlas, "folk" (4096 px at 230 px/unit). Card thickness is 0.014 and laye
   - Gait phase = dist/0.55·2π. Legs ±0.42, arms ∓0.36, hip drop 0.34(cos(0.42·sin) − 1).
   - Kid 0 carries a gift, arms held at 1.15 and 1.05.
 - **Sleigh:** at (4.75, 3.95). Both side panels are red bodies on gold scrollwork, with runners and holes, t 0.022, at z ±0.33.
-  - Order: far side 14.0 (wall), back rest at x −0.9 at 14.22, Santa (scale 1.22) at 14.32, near side 14.62.
-  - Santa lies across the near panel, so he must rise before it.
+  - Order: far side 14.0 (wall), back rest at x −0.9 at 14.22, Santa at 14.32, near side 14.62. The sleigh has no floor.
+  - Santa is a person puppet at scale 1.22 (about 1.16 tall), STANDING in the sleigh with his feet on the sheet at sleigh x −0.12, facing +x, arms at rest 1.2 (near) and 0.9 (far). Red coat and trousers, white trim, belly, beard and belt, black boots and mitts, Santa hat. While flat he lies across the near panel (under = side thickness + 0.006), so he must rise before it.
 - **Reindeer:** two, at +1.5 and +2.6 in x, scale 0.85. Fur #9a6a48 and belly #dcc09a. The lead deer has a red nose #c4473d; the other #3a2a22. Harness straps run back along the flanks.
   - t0 = 14.55 + 0.28i. Legs untuck at +0.4 and antlers flip up at +0.75.
   - Idle: head nod 0.08·sin(0.9A); a paw lift of 0.55·max(0, sin(0.7A))⁶.
@@ -485,7 +499,7 @@ Use one atlas, "folk" (4096 px at 230 px/unit). Card thickness is 0.014 and laye
   - Face the tangent (−1.55·sin θ, 0.72·cos θ).
   - Stroke = sin(2.1A + θ0). Arms out at 1.25 and −1.0. Lean −0.1, and tilt SC.x 0.13 into the curve.
 - **Birds:** two robins, wings folded down. They take off at 18.4 + 0.5i and circle the tree at R 4.7 + 0.6i, y 4.3 − 0.35i, 0.36 − 0.05i rad/s. Flap sin(15A) with glides.
-- **Click reactions** (2.2 s each): kid jumps 0.22 and waves; elf jumps and spins 2π; skater double spin; Santa waves; deer rears up.
+- **Click reactions** (2.2 s each, and only the clicked character reacts): kid jumps 0.22 and waves; elf jumps and spins 2π; skater double spin; Santa waves; deer rears up.
 - **Edge-on (subtle):** a puppet is a 0.014 card, so seen edge-on it shrinks to a thin line and nearly disappears. Orient every puppet and path so the main camera sees it broadside. All their motion stays in their own plane, so it reads in profile. Only the fans (pines, lanterns, snowman) read from every angle. The spin reactions pass through edge-on on purpose, so they read as paper flipping.
 
 ### Snow and smoke
@@ -497,7 +511,7 @@ Use one atlas, "folk" (4096 px at 230 px/unit). Card thickness is 0.014 and laye
   - Flakes fade on roofs and within 0.4–1.3 of the camera.
   - Start at 18.4 s. Overall visibility is smooth(18.3, 19, T).
   - Make each flake a pure function of time, so the snow can be seeked.
-- **Smoke** (on chimneys): a hinged chain of 4 lobed cardstock puffs, size 0.3 + 0.09i, #f6f3ee with a blue-grey base gradient. Each puff unfurls from −90° at chimney t0 + 3.15 + 0.14i. The rotations add up along the chain, so the plume curls: z 0.1 + 0.07·sin(0.6A), y 0.35·sin(0.25A).
+- **Smoke** (on chimneys): a hinged chain of 4 lobed cardstock puffs, size 0.3 + 0.09i, #f6f3ee with a blue-grey base gradient. The chain's base is at (0, H + 0.06, wz/2) on the chimney. Each puff unfurls with rotation.x = −(π/2)(1 − v), v on a tiny driver at chimney t0 + 3.15 + 0.14i. The idle starts only once the last puff is 90 % open: k = clamp((T − t0 − 4.17)/2), and per puff rotation.z = k(0.1 + 0.07·sin(0.6A + 0.8i)), rotation.y = 0.35k·sin(0.25A + 1.3i), rotation.x = unfurl + 0.05k·sin(0.45A + i). The rotations add up along the chain, so the plume curls.
 
 ### World registry (how every structure appears)
 - **Lift:** each structure starts sunk by its flat stack height + 0.004. Raise it with spring(T − cutT − 0.35, 3.2 Hz, ζ 0.7). Show it from T 2.85 and let it cast shadows from cutT + 0.2.
@@ -529,7 +543,7 @@ Use one atlas, "folk" (4096 px at 230 px/unit). Card thickness is 0.014 and laye
 Pass order: scene → GTAO → depth of field → bloom (in place) → grade to the screen.
 
 1. **Scene target:** HalfFloat, linear, 4× MSAA, float depth texture.
-2. **GTAO:** radius 0.9, distanceExponent 1.6, thickness 1.2, 16 samples, world-space radius. Denoise with lumaPhi 10, depthPhi 2, normalPhi 3, radius 6, 2 rings, 16 samples. Blend 1.0. It gives contact shadows where the cards meet the sheet.
+2. **GTAO:** `new GTAOPass(scene, camera, 4, 4)` with no depth or normal textures supplied, so it renders its own G-buffer (geometry normals, not the paper relief). Radius 0.9, distanceExponent 1.6, thickness 1.2, 16 samples, world-space radius. Denoise with lumaPhi 10, depthPhi 2, normalPhi 3, radius 6, 2 rings, 16 samples. Blend 1.0. It gives contact shadows where the cards meet the sheet.
 3. **Tilt-shift depth of field:** a single-pass gather.
    - CoC = min(maxR, aperture·|z − focus|/z) in pixels, from linearised depth.
    - Samples follow a golden-angle spiral (2.39996 rad), r += radScale/r, until maxR.
@@ -620,13 +634,13 @@ Position, target, fov, aperture and focus all blend. Blends that go down into th
 ### Tree, characters, sleigh
 - Tree clicks cycle Steady glow → Twinkling lights → Chasing lights → Slow breathing lights (0.9 s crossfade), shown as a toast.
 - Character clicks start a 2.2 s action: kid jumps 0.22 over 0.6 s with arms up; elf hops 0.18 and spins once in 0.7 s; skater turns twice in 1.4 s with arms up; Santa waves for 2 s; reindeer rears 0.32 rad over 1.1 s.
-- **Sleigh flight** (from explore only): reparent the sleigh, Santa, the gifts and both reindeer into one flight frame (identity at rest). Fly a centripetal Catmull-Rom through (4.72,0,3.95), (6.2,0,3.96), (7.9,.55,4.05), (10.2,2.1,4.7), (12.4,3.5,6.7), (13,4.6,9.6), (9.5,5.4,12.6), (0,5.8,13.4), (−8.5,5.8,12.8), (−14,5.9,9.6), (−15,6,6.6), (−12.2,5.9,4.6), (−7,3.3,4.12), (−1.5,1.45,4.08), (2.2,.35,4) and back to (4.72,0,3.95). Cruise at 7.2 units/s, easing in over 2.2 s and out over 2.8 s; tabulate the distance (N = 600) and normalise it so the sleigh lands exactly. Heading eases in over 0.6 s and out over the last 1.2 s; pitch within ±0.4 and limited by ground clearance; bank clamp(−2.2·Δyaw/ds, ±0.45) × height factor, damped at rate 4. The reindeer gallop while airborne. Chase camera at (0.35·x, 9.5, 23), aimed 1.1 ahead along the smoothed heading and 0.7 up, fov clamp(2·atan(5.2/dist), 20°, 34°), aperture 30; blend in over 2 s, and 0.5 s after landing blend back to orbit over 2.2 s. Toast "Santa takes the sleigh round the village".
+- **Sleigh flight** (from explore only): reparent the sleigh, Santa, the gifts and both reindeer into one flight frame (identity at rest). Fly a centripetal Catmull-Rom through (4.72,0,3.95), (6.2,0,3.96), (7.9,.55,4.05), (10.2,2.1,4.7), (12.4,3.5,6.7), (13,4.6,9.6), (9.5,5.4,12.6), (0,5.8,13.4), (−8.5,5.8,12.8), (−14,5.9,9.6), (−15,6,6.6), (−12.2,5.9,4.6), (−7,3.3,4.12), (−1.5,1.45,4.08), (2.2,.35,4) and back to (4.72,0,3.95). Cruise at 7.2 units/s, easing in over 2.2 s and out over 2.8 s; tabulate the distance (N = 600) and normalise it so the sleigh lands exactly. Heading yaw = atan2(−tan.z, tan.x), eased in over the first 0.6 s and out over the last 1.2 s (smoother). Pitch = clamp(atan2(tan.y, horizontal length), ±0.4), then clamped again to [−asin(min(1, y/3.4)), asin(min(1, (y + 0.02)/1.1))] so a runner or an antler never digs in. Bank = clamp(−2.2·Δyaw/ds, ±0.45)·smoother(0, 1, y), damped at rate 4. Set the flight frame's rotation as `rotation.set(roll, yaw, pitch, 'YZX')`. The reindeer gallop while airborne. The chase camera stands at the WORLD position (0.35·x, 9.5, 23) (x of the sleigh), high in front of the village, never among the roofs. It aims 1.1 ahead along the heading (horizontal tangent smoothed at rate 1.4) and 0.7 up; fov clamp(2·atan(5.2/dist), 20°, 34°), aperture 30. The view's position follows at rate 2, its target at rate 6 and its fov at rate 2 (lerp by 1 − e^(−rate·dt)); blend in over 2 s, and 0.5 s after landing blend back to orbit over 2.2 s. Toast "Santa takes the sleigh round the village".
 
 ### Walk mode (Walk button; its label becomes "Leave", aria-pressed)
 - Start at (0, 5.2), yaw 0 (facing −z), pitch 0.08; blend in over 2 s. Eye height 0.82; head bob 0.012·sin(ph)·min(1, |speed|) with ph += |speed|·7·dt; look target 3 ahead.
 - Outdoors fov 50, aperture 12, focus 3.2. Indoors fov 58 (eased at rate 3), aperture 7, focus 1.6. Near plane 0.04.
 - Controls: W/↑ forward, S/↓ back; A/← and D/→ turn at 1.4 rad/s (no strafing). Drag to look: yaw += dx·0.0045, pitch += dy·0.0035, pitch clamped −0.55…0.6. Holding the pointer still for 280 ms walks forward. Scroll adds a push of −deltaY·0.012 (clamped ±3, decaying e^−3t). Arrow keys preventDefault; window blur clears the keys; Escape leaves. Speed approaches clamp(input, −1, 1.6)·1.5 at rate 5.
-- Collision: stay 0.6 inside the sheet edge. Every structure taller than 0.15 is a box padded 0.3 (not kids, skaters or birds). Houses are four thin wall boxes plus furniture boxes, padded 0.16; the doorway is passable while the door is open more than 0.6. When blocked, slide: full move, else x only, else z only, else stop.
+- Collision: stay within |x| ≤ 14.4 and |z| ≤ 10 (0.6 inside the sheet edge). Capture the boxes once when the walk starts: one world Box3 per root group whose top is above 0.15, padded 0.3. Skip kids, skaters, birds, the river waves and the houses (houses get their own boxes, below). Each fence panel and each rink board is its own root, so the gaps between them stay walkable; the bridge is one box and blocks. Houses are four thin wall boxes plus furniture boxes, padded 0.16; the doorway is passable while the door is open more than 0.6. When blocked, slide: full move, else x only, else z only, else stop.
 - Doors open when you come within 1.15 of a doorway, stay held while you are near or inside, and are released beyond 1.7. You are inside while within a house's inner walls; rooms are drawn only while the door is open or someone is inside.
 - Clicking a house from orbit: open and hold its door, enter the walk 1.35 outside the door facing in, and auto-walk front (0.45 out) → sill → in (as far as is free, up to about 1.05, at least 0.4). Auto-walk steers yaw at rate 5 with steps of 0.3–0.75 and reaches a waypoint within 0.06; any key cancels it, and it gives up when stuck for 1.2 s. Clicking a house while walking auto-walks in if you are within 4 of the door, otherwise shows "Walk up to the door to go in".
 - Leaving from inside (Esc or Leave): auto-walk out through the door first, then blend back to the saved orbit pose over 1.7 s, rising first, so the camera never passes through a roof. The sleigh does not fly in walk mode.
@@ -688,9 +702,76 @@ Score events during the build: slide at 0.25 (2.3 s), lands at 2.62 (.9) and 2.7
 
 Click effects: door rustle .8 then land .5 at +0.32 s; kid pop 84 then 88; elf jingle .5 and pop 91; skater whoosh then chime 89; Santa jingle and chimes 77, 81; reindeer jingle; tree chimes 77 81 84 89 93, 90 ms apart; sleigh two jingles and a whoosh, then a reindeer jingle every 2.6 s in flight; mood chimes 72→79 for night, 79→84 otherwise; fold rustle 1.2.
 
-## 9. Done when
+## 9. Exact details (where rebuilds drift)
 
-Compare each of these with the reference at the same `?t=N&mute`:
+A test rebuild from this prompt matched the camera, layout, timing and look closely, but drifted on the pieces below. Build them exactly as written here.
+
+### Hero tree, exactly
+- N = 9, α = π/9: each tier is 2N = 18 wedge panels; panel i spans azimuth −iα to −(i+1)α. The wedge outline is the hinge point (0, 0) plus 8 arc points (s = 0…7) at radius R·(1 − 0.06·sin(sπ/7)); odd panels use R·0.985.
+- Mountain creases (ridges) are at world azimuth −2jα. For even i the panel's first crease is a mountain (dip φm) and its second a valley (dip φv); for odd i the other way round. Orient each panel with basis (a, normalize(n × a), n), where a = d(−iα, first dip), b = d(−(i+1)α, second dip), n = normalize(a × b) and d(az, φ) = (cos az·cos φ, −sin φ, sin az·cos φ).
+- Each tier is an umbrella hanging from its centre point at height ys[k]: the panels droop down and out from it. It is not a cone around a trunk.
+- Heights: flatY(k) = 0.058 + 0.05k (top face while flat). Going from the top tier down, ys[k] = max(lerp(flatY(k), 4.3 − 1.3R_k, vLift_k), ys[k+1] − 0.036 − spacerMax[k+1], flatY(k)), so each tier hangs from the one above until its own spring catches up.
+- Dips: φm = 0.7·clamp(vCone_k, 0, 1.06); φv = atan2(B, A) + acos(clamp(cos α / hypot(A, B))) with A = cos φm·cos α, B = sin φm. A tier may only droop as far as the tier below allows: maxDip = ys[k] − ys[k−1] + R_k·sin(φv of tier k−1) − 0.012 (R_k is this tier's own radius) (tier 0: ys[0] − 0.035). If R·sin φv > maxDip, bisect φm (14 steps) until valleyFor(φm) ≤ asin(maxDip/R).
+- Spacers between tier j−1 (or the ground, j = 0) and tier j: dd = Y_j − 0.024 − Y_{j−1} − 0.012 from the final centre heights Y = 4.3 − 1.3R (Y_{−1} = 0), ell = dd/(2·sin 55°), spacerMax = 2·ell·0.985. Two ribbons, crossed, at rotation.y = s·π/2 + 0.6j; each is two cards of length ell (width 0.22 woodD for j = 0, else 0.14 #6f5a44; t 0.01), the first rising at angle ψ from (0, yb, 0), the second starting at (ell·cos ψ, yb + ell·sin ψ, 0) and folding back at π − ψ, with ψ = asin(clamp((yt − yb)/(2·ell), 0, 0.999)), using the live heights: yb = ys[j−1] + 0.006 (0.006 for j = 0) and yt = ys[j] − 0.024 − 0.006.
+- Silhouette at T 28 (φm 0.700, φv 0.961), per tier: R, centre y, mountain tip (r, y), valley tip (r, y):
+
+  | k | R | centre y | mountain tip | valley tip |
+  |---|---|---|---|---|
+  | 0 | 1.85 | 1.895 | 1.415, 0.703 | 1.059, 0.378 |
+  | 1 | 1.58 | 2.246 | 1.208, 1.228 | 0.905, 0.951 |
+  | 2 | 1.32 | 2.584 | 1.010, 1.734 | 0.756, 1.502 |
+  | 3 | 1.08 | 2.896 | 0.826, 2.200 | 0.618, 2.011 |
+  | 4 | 0.86 | 3.182 | 0.658, 2.628 | 0.492, 2.477 |
+  | 5 | 0.66 | 3.442 | 0.505, 3.017 | 0.378, 2.901 |
+  | 6 | 0.46 | 3.702 | 0.352, 3.406 | 0.263, 3.325 |
+
+  So the tree reads as steep, overlapping pleated skirts, each tier's rim hanging well below the next tier's centre. The star's top is at about 4.58.
+- Drivers: top tier lift (slow, 0.55 Hz, ζ 0.74) at t0; the others (slow, 0.75 Hz, ζ 0.7) at t0 + 0.55 + 0.1·(5 − k); cone open k (panel, 1.0 Hz, ζ 0.66, latch 0.4) at t0 + 0.15 + 0.11·(6 − k).
+- Bulbs: a #fff3d0 dot r 0.046 at 0.72R on the panel's mid-angle; the glow mask under it is a disc r 0.058 in one of 5 colours, bulbs[(i + k) % 5]. The emissive multiplies the mask by #ffb062, so every bulb glows warm whatever its mask colour.
+- Baubles: on tier k (0–5), count = 5 − floor(k/2); bauble i sits at ridge azimuth −2α·(round(i·9/count + 1.3k) mod 9), hanging from the ridge tip at 0.97R: position (cos az·0.97R·cos φm, y − 0.97R·sin φm − 0.01, sin az·0.97R·cos φm). Hinge rotation.x = (π/2)(1 − v) (folded up under the rim), second disc opens (π/2)·v about y; tiny driver at t0 + 2.3 + 0.12k + 0.05i. From 19.5 they turn on their threads, ramping in over 3 s.
+- Bows: 9, on tiers k = 0–2, i = 0–2, at ridge azimuth −2α·((3i + 2k + 1) mod 9) and radius ρ = R_{k+1} + 0.03 (on the ring of tier k that tier k+1 leaves exposed), position (cos az·ρ·cos φm, y − ρ·sin φm, sin az·ρ·cos φm), tilted with the pleat (rotation.x = φm), then flipping up: LIE·(1 − v) − 0.1v, tiny driver at t0 + 2.05 + 0.1k + 0.08i.
+
+### Fans, exactly
+- Each fin has side = deg > 0 ? −1 : +1 and half = |deg| ≤ 90 ? 0 : 1. Within each (side, half) group, sort by travel (|deg| for half 0, 180 − |deg| for half 1) to give layers 0, 1, … Open order: sort fins by layer descending, then by their index in the angle list; fin j starts at t0 + j·gap. With the pine's list [45, 90, 135, −45, −90, −135] that gives 90, −90, 45, 135, −45, −135.
+- In pines, w = h·slim is a HALF-width.
+- Stander: rotation.x = LIE·(1 − v), so the top falls toward the root's +z (the root is turned by the pine's lie°) and the printed face lies down.
+
+### Market stalls, exactly
+Half-width W = 1.0, depth D = 0.9, height H = 1.75, counter 0.8, canopy tilt 0.42.
+- Back panel at z −0.45, lies backward: rotation.x = −LIE·(1 − v), wall driver at t0.
+- Canopy hinge CG at (0, 1.75, 0.04) on the back panel; canopy card rect x ±1.12, y 0–1.25, turned π about y, striped (9 stripes) with a scalloped snow edge. CG.rotation.x = π + (π/2 + 0.42 − π)·v, roof driver latch 0.3 at t0 + 0.7: it starts folded down over the back panel's face and swings up and out.
+- Valance hinge VG at (0, 1.25, −0.003) on the canopy's front edge; a zigzag card 2.24 wide with 9 teeth (tips alternately 0.14 and 0.24), turned π about y. VG.rotation.x = −π + (2π − (π/2 + 0.42))·clamp(v, 0, 1.05), tiny driver at t0 + 1.2, so it ends hanging plumb.
+- Posts at (±0.98, 0, 0.55), 0.09 wide, postH = 1.75 − 0.96·tan 0.42 − 0.05, lying forward (rotation.x = LIE·(1 − v)), panel driver at t0 + 1.3.
+- Counter front at z +0.45, rect x ±0.9, y 0–0.8, lying forward, panel driver at t0 + 0.25.
+
+### Signposts, exactly
+- A stander (panel driver at t0). The post is a card from (±0.06, 0) up to (±0.06, 1.75) with a point at (0, 1.85), t 0.04.
+- Arrow i hinges at (0, 1.45 − 0.36i, −(0.037 + 0.033i)), behind the post. dir = i odd ? −1 : 1. Outline (for dir +1): (0, −0.12), (0.8, −0.12), (0.95, 0), (0.8, 0.12), (0, 0.12); mirrored for dir −1. Colour red when i is odd, else sageD, with a snow strip on top and the label in Inter 600, 0.15 tall, cream.
+- Arrow hinge rotation.y = dir·π·(1 − v) + 0.3·dir·v, tiny driver at t0 + 0.5 + 0.12i: folded back behind the post, it swings round to point out, angled 0.3.
+- sign0 t0 12.9, sign1 t0 13.1.
+
+### Chimney, exactly
+- Tube cards 0.022 thick. β = lerp(0.05, π/2, clamp(vOpen, 0, 1.03)); the left and right hinges turn −β about y and the front hinge +β: a parallelogram tube collapsing sideways when flat.
+- Lid: a snow-cap outline card 0.045 thick, LidH.rotation.x = (π/2)·vLid.
+- The chimney's x is in the eave wall's u (on the back wall house x = −u). Base positions in house coordinates: cabin (−0.9, 2.386, −0.853), workshop (1.4, 2.648, −0.918), toyshop (1.219, 2.685, −0.7), cocoa (0.6, 2.412, −0.903), bakery (−0.7, 2.422, −0.917).
+
+### Roof snow, exactly
+Top edge at y = rLen + 0.03, bottom edge at 0.18 up the slope; the corners reach ±(Lr/2 + 0.04) at the top and ±(Lr/2 + 0.06) at y 0.23; n = max(6, round(Lr/0.22)) drip lumps along the eave; the card sits at z 0.072 on the panel.
+
+### Snow fading on roofs
+For each house, keep {x, z, rot, w, d, h, T, pitch, ridgeX, gH, rLen, overhang 0.2}. A flake over a roof footprint has roof height ry = h + gH·(1 − |across|/(span/2)) + 0.03, and its visibility is multiplied by smooth(ry − 0.02, ry + 0.07, y), so it vanishes as it reaches the roof.
+
+### Gifts, exactly
+- The cross net: the base in the middle, four sides round it, and the lid beyond the −z side (hinged on the top edge of that side). Print order on the template: base 4.36, sides 4.42–4.60, bow 4.66, lid 4.72.
+- In the sleigh: slots (x, y, z, yaw) (−0.66, 0, −0.15, 0.1), (−0.66, 0, 0.15, −0.15), (−0.64, 0.26, 0, 0.5). The gifts wait at (2.2, 3.95) size 0.26, (2.3, 5.0) size 0.24 and (1.4, 4.7) size 0.22. Elf 0 at (3.15, 4.7) throws gift 1; elf 1 at (3.3, 2.72) throws gifts 0 and 2. Both elves face +x.
+
+### The template at ?t=4.5, exactly
+- Reveal bytes cover 2.9–6.9 s, and byte 254 counts as never (rev ≥ 0.995), so any ink scheduled later than about 6.89 s never appears. Card outlines start at root.inkT + n·0.06 for the n-th card of a root, so on the hero tree (inkT 3.4) tiers 3–6, the star, the tier-2 bows and the last third of tier 2 never get an outline or a printed design; they only get their cut line at 5.15. At 4.5 the inside of the tier-1 rim is still blank paper and only the tier-0 ring is partly drawn. Keep this: it is how the reference looks.
+- Tree fence at 4.5: panels i = 6–8 are 0.3 shorter (8 pickets) and lie inward; the others are 0.1 shorter (9 pickets) and lie outward. Panel outlines start at 3.66 + 0.03i.
+
+## 10. Done when
+
+Compare each of these with the reference at the same `?t=N&pause&mute`:
 
 - `?t=0`: seen from straight above, a blank cream sheet with a curled corner is sliding in from the lower right onto a dark oak table.
 - `?t=4.5`: the sheet lies flat and square in frame, covered in a blue-grey line drawing: house nets, trees, puppets, paths, the river, a title block in the lower right and a compass in the lower left. Red dashed fold guides are appearing.

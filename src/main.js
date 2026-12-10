@@ -258,7 +258,8 @@ if (REEL) {
   frame(t0, t0); // the director places the camera before exploring can take it over
   explorer = new Explorer({ world, village, director, camera, canvas, clock, tl, mood, sound, snow, post });
   tl.eventCallback('onComplete', () => explorer.toExplore());
-  if (t0 >= INTRO) explorer.toExplore(); else tl.play();
+  // ?pause holds the build still at ?t (for comparing stills side by side)
+  if (t0 >= INTRO) explorer.toExplore(); else if (!params.has('pause')) tl.play();
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     explorer.tick(dt);

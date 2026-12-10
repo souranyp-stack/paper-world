@@ -2,6 +2,6 @@ This folder is the final, verified build of The Christmas Paper World. It is an 
 
 Use these files as the source of truth. Do not rewrite, reformat, re-indent or "clean up" any part of them. Do not change any timing, layout position, colour, spring preset, camera key or shader constant unless I ask. Every piece of build state is a pure function of the build time T, so keep it that way: never accumulate build state from frame to frame.
 
-Serve the folder with `python3 -m http.server 8765`, then open http://localhost:8765/?mute&t=28 to confirm it runs. It should show no console errors and a wide view of the finished village at dusk, with the dock at the bottom. Check every change muted (`?mute`), and use `?t=N` to look at any moment of the build.
+Serve the folder with `python3 -m http.server 8765`, then open http://localhost:8765/?mute&t=28 to confirm it runs. It should show no console errors and a wide view of the finished village at dusk, with the dock at the bottom. Check every change muted (`?mute`), use `?t=N` to look at any moment of the build, and add `&pause` to hold that moment still.
 
 Then [describe the one change you want]. After the change, take before and after screenshots at the same `?t=`, check the console, and commit with an imperative subject and a body that explains what changed and why.
