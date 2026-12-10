@@ -71,7 +71,7 @@ This was built by directing [Claude](https://claude.ai) in rounds: describe, run
 - [`prompt/one-shot-prompt.md`](prompt/one-shot-prompt.md) is the full specification of the final build: every layout position, timing, colour, spring, camera key and shader setting, taken from the finished code. Paste it into a fresh session of a coding agent (Claude Code works well) to rebuild it from scratch. Compare your screenshots with the live demo at the same `?t=` as you go.
 - [`prompt/edit-existing-files.md`](prompt/edit-existing-files.md) is a short prompt for changing this project without rewriting it.
 
-An honest note: no AI model writes the same code twice, so a rebuild from the prompt comes out very close but not pixel-identical. If you want *exactly* this result, clone the repo; that's the real thing, and the edit prompt is the way to change it.
+An honest note: no AI model writes the same code twice, so a rebuild from the prompt won't be pixel-identical to this one. If you want *exactly* this result, clone the repo; that's the real thing, and the edit prompt is the way to change it.
 
 ## Tech
 
