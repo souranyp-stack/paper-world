@@ -210,7 +210,8 @@ Print helpers: shade(hex, k) (k ≥ 0 lerps to white, k < 0 multiplies by 1 + k)
   - h(p) = fract(sin(dot(p, (127.1, 311.7)))·43758.5453); vn = smooth value noise from h; fbm = 5 octaves of vn, p → p·2.03 + (17.1, 9.3), amplitude halving.
   - Boards 7.4 wide and 64 long: row = floor(w.y/7.4); sx = w.x + h(row, 3.1)·97; seg = floor(sx/64); id = h(row, seg + 0.5); id2 = h(seg, row + 7.7); lp = (sx − 64·seg, w.y − 7.4·row).
   - Figure: fig = fbm(0.03·lp.x + 7id, 0.16·lp.y + 3id).
-  - Cathedral rings: dy = lp.y − 7.4(0.25 + 0.5·id2) + 1.4(fig − 0.5); depth = 3 + 9id + (lp.x − 32)(0.05 + 0.08·id2) + 1.2·fbm(0.012·lp.x, 9id); rf = 5 + 3id; rc = √(dy² + depth²)·rf; ring = fract(rc + 0.15·vn(0.4·lp.x, 3·lp.y)); fw = fwidth(rc).
+  - Cathedral rings: dy = lp.y − 7.4(0.25 + 0.5·id2) + 1.4(fig − 0.5); depth = 3 + 9id + (lp.x − 32)(0.05 + 0.08·id2) + 1.2·fbm(0.012·lp.x, 9id); rf = 5 + 3id; rc = √(dy² + depth²)·rf; ring = fract(rc + 0.15·vn(0.4·lp.x, 3·lp.y)).
+  - fw = max(length(fwidth(w)), 1e-5): the world size of one pixel, taken from the world xz w, **not** fwidth(rc). Every fade below (late, pore, streak, seam) compares against this; with fwidth(rc) instead, the rings and pores alias into rows of small chevrons.
   - late = smoothstep(0.7, 0.93, ring)·(1 − smoothstep(0.93, 1, ring))·(1 − smoothstep(0.12, 0.35, fw·rf)).
   - pore = smoothstep(0.7, 0.97, vn(2.2·lp.x + 13id, 70·lp.y + 31id))·(1 − smoothstep(0.0015, 0.006, fw)); streak = vn(0.25·lp.x + 5id, 14·lp.y)·(1 − smoothstep(0.01, 0.04, fw)); seam = 1 − smoothstep(0.012, 0.06 + fw, distance to the nearest board edge).
   - band = fbm(0.05·lp.x, 0.18·rc + 4id). **Subtle:** this separate slow band, not the rings, carries most of the light/dark variation; driving the colour from the rings alone gives zebra stripes.
@@ -225,7 +226,7 @@ Print helpers: shade(hex, k) (k ≥ 0 lerps to white, k < 0 multiplies by 1 + k)
 - paintCard: run the card's own paint() in ink mode through a proxy context that forces every stroke to #00ff00 and ignores fills, gradients, patterns and alpha, mapped with the card→world affine and clipped to the outline. The template is then the line drawing of the real art.
 - Pack into two DataTextures: ink RGB + cut A with linear filtering and mipmaps; reveal RGB + cut-reveal A with **NEAREST filtering and no mipmaps** (critical: blended reveal times speckle).
 - Bake once with every fold driver at 0 (flat): each vertex's uv1 = its flat sheet UV (cards that stand even when flat use their own outline plus a per-id offset); the cap whose normal has |y| > 0.92 facing up becomes aFace 1; aWash = wash time + 0.45 × position along washDir (default riseT − 0.55; t0 + 1.2 for walls, t0 + 1.4 for gables); aGlow = glowT. Because uv1 rides on the vertices, the template stays glued to each card while it folds.
-- Drawing order: (1) ground lines 2.95–5.4 s: sheet border inset 0.55 with corner registration marks; a title block in the lower right with stroked lettering "The Christmas Paper World" (Instrument Serif) and "VILLAGE TEMPLATE · SHEET 1 OF 1 · CUT, FOLD AND WATCH" (Inter 600); plaza rings; path edges (3.2 + i·0.08); river banks (3.35–4.4); rink; compass; 70 asterisk snowflakes. (2) Cards, lowest flat layer first: cover, outline (R, w 3.4) from root.inkT + n·0.06 lasting clamp(0.35 + 0.045·perimeter, 0.4, 1.3), design (G) swept from t0 + 0.25 over 1.1·dur, cut line (A, w 2.4) at cutT lasting clamp(0.03·perimeter, 0.25, 0.7). (3) Fold guides: every crease becomes a dashed B line (w 2.8, dash 14/10) drawn from t0 to t0 + 0.35; the wall creases draw the building footprints.
+- Drawing order: (1) ground lines 2.95–5.4 s: sheet border inset 0.55 with corner registration marks; a title block in the lower right with stroked lettering "The Christmas Paper World" (Instrument Serif) and "VILLAGE TEMPLATE · SHEET 1 OF 1 · CUT, FOLD AND WATCH" (Inter 600); plaza rings; path edges (3.2 + i·0.08); river banks (3.35–4.4); rink; compass; 70 asterisk snowflakes. (2) Cards, lowest flat layer first. **Exact order:** collect, from all roots together, every printed card whose printed face looks straight up or down in the flat pose (|normal.y| > 0.92), and give each the height h = the highest y of that face in the flat pose. Sort the whole list by h (a stable sort, so equal heights keep their creation order) and walk it once; n counts each root's cards as they come up in that walk, starting at 1. Do not use a card's creation index or its origin's y: this order decides which pieces of a house appear first. For each card: cover, outline (R, w 3.4) from root.inkT + n·0.06 lasting clamp(0.35 + 0.045·perimeter, 0.4, 1.3), design (G) swept from t0 + 0.25 over 1.1·dur, cut line (A, w 2.4) at cutT lasting clamp(0.03·perimeter, 0.25, 0.7). (3) Fold guides: every crease becomes a dashed B line (w 2.8, dash 14/10) drawn from t0 to t0 + 0.35; the wall creases draw the building footprints.
 - Typical times: house inkT 3.25–3.9 (cabin first, bakery last), tree 3.4, puppets 4.45–4.8, creases 4.1–4.7, cutT 5.05–5.9.
 - Cutting free: each structure starts sunk (stack height + 0.004) below the sheet top, hidden until T 2.85, and rises by springResp(T − cutT − 0.35, 3.2 Hz, ζ 0.7); shadows on at cutT + 0.2. Its up face shows the same ink, so the cut is seamless.
 
@@ -479,7 +480,7 @@ Use one atlas, "folk" (4096 px at 230 px/unit). Card thickness is 0.014 and laye
 - **Unfold:** stand on the panel preset. Arms follow at +0.42 (limb), the head lifts from −0.38 rad at +0.5, and the hat flips from π at +0.66.
 - **Kids:** 3 kids on a ring of r 3.45 round the tree, starting at angles 1.38, 1.6 and 1.82. t0 = 15.15 + 0.22i.
   - Card plane tangent to the ring (`rot.y = π/2 − a`).
-  - They walk clockwise from 16.9 + 0.12i at 0.3 units/s, with a 0.9 s speed ramp.
+  - They walk clockwise from 16.9 + 0.12i at 0.3 units/s, with a 0.9 s speed ramp: the ring angle decreases, a = a0 − dist/3.45.
   - Gait phase = dist/0.55·2π. Legs ±0.42, arms ∓0.36, hip drop 0.34(cos(0.42·sin) − 1).
   - Kid 0 carries a gift, arms held at 1.15 and 1.05.
 - **Sleigh:** at (4.75, 3.95). Both side panels are red bodies on gold scrollwork, with runners and holes, t 0.022, at z ±0.33.
@@ -488,17 +489,18 @@ Use one atlas, "folk" (4096 px at 230 px/unit). Card thickness is 0.014 and laye
 - **Reindeer:** two, at +1.5 and +2.6 in x, scale 0.85. Fur #9a6a48 and belly #dcc09a. The lead deer has a red nose #c4473d; the other #3a2a22. Harness straps run back along the flanks.
   - t0 = 14.55 + 0.28i. Legs untuck at +0.4 and antlers flip up at +0.75.
   - Idle: head nod 0.08·sin(0.9A); a paw lift of 0.55·max(0, sin(0.7A))⁶.
-- **Elves:** at (3.15, 4.7) and (3.3, 2.72), scale 0.8, with striped stockings, ears and a zigzag hem.
+- **Elves:** at (3.15, 4.7) and (3.3, 2.72), scale 0.8, with striped stockings, ears and a zigzag hem. Root yaw 0, inkT 4.55 + 0.05i, cutT 5.75, t0 = 14.45 + 0.2i. Coats sageD and pine, hats red and #c99a3e. Rest arms 0.35 (near) and −0.25 (far).
+- **Sleigh gifts:** three gift boxes, t0 = 14.15 + 0.16i, inkT 4.5, cutT 5.7 (positions in section 9).
 - **Gift toss:** gifts sit at (2.2, 3.95), (2.3, 5.0) and (1.4, 4.7). Each toss starts at 16.05 + 0.5i and lasts 0.8 s with smootherstep.
   - Arc height 1.15·sin(πu); one tumble of −2π about z.
   - They land in sleigh slots (−0.66, 0, ±0.15); the third stacks at y 0.26.
   - The elf winds up 0.35 s before: sin over 0.9 s, armN +2.1, armF +1.6, lean 0.12.
-- **Skaters:** two, opposite ends of the rink (θ0 = π and 0).
+- **Skaters:** two, opposite ends of the rink (θ0 = π and 0). Root yaw −π/2 for θ0 = 0, else +π/2; inkT 4.6, cutT 5.8; t0 = 15.0 + 0.25i. Rest arms 0.5 and −0.4.
   - Position: x = 5.9 + 1.55·cos θ, z = 6.6 + 0.72·sin θ.
   - θ = θ0 + 0.42 rad/s, ramping over 1.5 s, starting at 16.4 + 0.1i.
   - Face the tangent (−1.55·sin θ, 0.72·cos θ).
   - Stroke = sin(2.1A + θ0). Arms out at 1.25 and −1.0. Lean −0.1, and tilt SC.x 0.13 into the curve.
-- **Birds:** two robins, wings folded down. They take off at 18.4 + 0.5i and circle the tree at R 4.7 + 0.6i, y 4.3 − 0.35i, 0.36 − 0.05i rad/s. Flap sin(15A) with glides.
+- **Birds:** two robins, wings folded down, perched at (−5.5, −4.2) and (5.3, −4.6) with flight phases 0 and 0.95π, scale 1.3, root yaw 0, inkT 4.8, cutT 5.9, t0 = 15.6 + 0.3i (flap preset), wings unfold at t0 + 0.4. They take off at 18.4 + 0.5i and circle the tree at R 4.7 + 0.6i, y 4.3 − 0.35i, 0.36 − 0.05i rad/s. Flap sin(15A) with glides.
 - **Click reactions** (2.2 s each, and only the clicked character reacts): kid jumps 0.22 and waves; elf jumps and spins 2π; skater double spin; Santa waves; deer rears up.
 - **Edge-on (subtle):** a puppet is a 0.014 card, so seen edge-on it shrinks to a thin line and nearly disappears. Orient every puppet and path so the main camera sees it broadside. All their motion stays in their own plane, so it reads in profile. Only the fans (pines, lanterns, snowman) read from every angle. The spin reactions pass through edge-on on purpose, so they read as paper flipping.
 
@@ -766,7 +768,7 @@ For each house, keep {x, z, rot, w, d, h, T, pitch, ridgeX, gH, rLen, overhang 0
 - In the sleigh: slots (x, y, z, yaw) (−0.66, 0, −0.15, 0.1), (−0.66, 0, 0.15, −0.15), (−0.64, 0.26, 0, 0.5). The gifts wait at (2.2, 3.95) size 0.26, (2.3, 5.0) size 0.24 and (1.4, 4.7) size 0.22. Elf 0 at (3.15, 4.7) throws gift 1; elf 1 at (3.3, 2.72) throws gifts 0 and 2. Both elves face +x.
 
 ### The template at ?t=4.5, exactly
-- Reveal bytes cover 2.9–6.9 s, and byte 254 counts as never (rev ≥ 0.995), so any ink scheduled later than about 6.89 s never appears. Card outlines start at root.inkT + n·0.06 for the n-th card of a root, so on the hero tree (inkT 3.4) tiers 3–6, the star, the tier-2 bows and the last third of tier 2 never get an outline or a printed design; they only get their cut line at 5.15. At 4.5 the inside of the tier-1 rim is still blank paper and only the tier-0 ring is partly drawn. Keep this: it is how the reference looks.
+- Reveal bytes cover 2.9–6.9 s, and byte 254 counts as never (rev ≥ 0.995), so any ink scheduled later than about 6.89 s never appears. Card outlines start at root.inkT + n·0.06 for the n-th card of a root in the height-sorted print order of section 2 (not its creation order), so on the hero tree (inkT 3.4) tiers 3–6, the star, the tier-2 bows and the last third of tier 2 never get an outline or a printed design; they only get their cut line at 5.15. At 4.5 the inside of the tier-1 rim is still blank paper and only the tier-0 ring is partly drawn. Keep this: it is how the reference looks.
 - Tree fence at 4.5: panels i = 6–8 are 0.3 shorter (8 pickets) and lie inward; the others are 0.1 shorter (9 pickets) and lie outward. Panel outlines start at 3.66 + 0.03i.
 
 ## 10. Done when

@@ -71,7 +71,16 @@ This was built by directing [Claude](https://claude.ai) in rounds: describe, run
 - [`prompt/one-shot-prompt.md`](prompt/one-shot-prompt.md) is the full specification of the final build: every layout position, timing, colour, spring, camera key and shader setting, taken from the finished code. Paste it into a fresh session of a coding agent (Claude Code works well) to rebuild it from scratch. Compare your screenshots with the live demo at the same moment as you go, for example [`?t=8&pause&mute`](https://souranyp-stack.github.io/paper-world/?t=8&pause&mute).
 - [`prompt/edit-existing-files.md`](prompt/edit-existing-files.md) is a short prompt for changing this project without rewriting it.
 
-An honest note: no AI model writes the same code twice, so a rebuild from the prompt won't be pixel-identical to this one. I tested it: a fresh Claude Code session rebuilt the village from the prompt alone, without seeing this code. The camera, layout, build timing and overall look came out very close. The hero tree's shape and the market stalls didn't, and that session skipped the house interiors. The prompt now spells those parts out exactly (section 9). If you want *exactly* this result, clone the repo; that's the real thing, and the edit prompt is the way to change it.
+An honest note: no AI model writes the same code twice, so a rebuild from the prompt won't be pixel-identical to this one. I tested it twice. Each time a fresh Claude Code session rebuilt the village from the prompt alone, without seeing this code.
+
+- **The first rebuild** got the camera, layout, build timing and overall look very close. It missed the hero tree's shape and the market stalls, and it skipped the house interiors. The prompt now spells those parts out exactly (section 9).
+- **The second rebuild**, from that tightened prompt, matched stills of this demo closely at every moment I compared, the tree and stalls included. It also built all five rooms and the sound. What still differed was small: the order the template prints its pieces at 4.5 s, the table's wood grain (a formula slip in the prompt), and some furniture and props. The prompt now spells out those first two exactly.
+
+![Left: this demo. Right: the second rebuild from the prompt alone. Top: 14 s into the build. Bottom: the finished village at 28 s.](prompt/rebuild-test.jpg)
+
+<sub>Left: this demo. Right: the second rebuild, made from the prompt alone. Top: 14 s into the build. Bottom: the finished village at 28 s.</sub>
+
+If you want *exactly* this result, clone the repo; that's the real thing, and the edit prompt is the way to change it.
 
 ## Tech
 
